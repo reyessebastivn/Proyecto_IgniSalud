@@ -13,6 +13,7 @@ const GlobalAppointments = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [dateFilter, setDateFilter] = useState('');
+  const [selectedAppointment, setSelectedAppointment] = useState(null);
   
   const navigate = useNavigate();
 
@@ -69,7 +70,9 @@ const GlobalAppointments = () => {
       apt.reason || 'N/A'
     ]);
 
-    const csvContent = [headers, ...rows].map(e => e.join(",")).join("\n");
+    const escapeCSV = (value) => `"${String(value).replace(/"/g, '""')}"`;
+
+    const csvContent = [headers, ...rows].map(e => e.map(escapeCSV).join(",")).join("\n");
     const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
@@ -150,11 +153,15 @@ const GlobalAppointments = () => {
                     <td className="date-cell">
                       {new Date(apt.date).toLocaleDateString('es-CL', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' })}
                     </td>
-                    <td className="user-cell">
-                      <User size={14} /> {apt.patient?.firstName} {apt.patient?.lastName}
+                    <td>
+                      <div className="user-cell">
+                        <User size={14} /> {apt.patient?.firstName} {apt.patient?.lastName}
+                      </div>
                     </td>
-                    <td className="user-cell doctor">
-                      <User size={14} /> Dr. {apt.doctor?.firstName} {apt.doctor?.lastName}
+                    <td>
+                      <div className="user-cell doctor">
+                        <User size={14} /> Dr. {apt.doctor?.firstName} {apt.doctor?.lastName}
+                      </div>
                     </td>
                     <td>
                       <span className={`status-pill ${apt.status.toLowerCase()}`}>
@@ -162,7 +169,7 @@ const GlobalAppointments = () => {
                       </span>
                     </td>
                     <td>
-                      <button className="btn-view" title="Ver detalle">
+                      <button className="btn-view" title="Ver detalle" onClick={() => setSelectedAppointment(apt)}>
                         <FileText size={18} />
                       </button>
                     </td>
@@ -178,6 +185,23 @@ const GlobalAppointments = () => {
           </div>
         )}
       </div>
+
+      {selectedAppointment && (
+        <div className="modal-overlay" onClick={() => setSelectedAppointment(null)}>
+          <div className="modal-content animate-fade-down" onClick={e => e.stopPropagation()}>
+            <h3>Detalle de Cita</h3>
+            <div style={{ marginTop: '16px', lineHeight: '1.6', color: '#475569' }}>
+              <p><strong>Fecha:</strong> {new Date(selectedAppointment.date).toLocaleString('es-CL', { timeZone: 'UTC' })}</p>
+              <p><strong>Paciente:</strong> {selectedAppointment.patient?.firstName} {selectedAppointment.patient?.lastName || 'No especificado'}</p>
+              <p><strong>Médico:</strong> Dr. {selectedAppointment.doctor?.firstName} {selectedAppointment.doctor?.lastName || 'No especificado'}</p>
+              <p><strong>Estado:</strong> {selectedAppointment.status === 'PENDING' ? 'Pendiente' : selectedAppointment.status === 'COMPLETED' ? 'Completada' : 'Cancelada'}</p>
+              <p><strong>Motivo:</strong> {selectedAppointment.reason || 'No especificado'}</p>
+              {selectedAppointment.specialty && <p><strong>Especialidad:</strong> {selectedAppointment.specialty}</p>}
+            </div>
+            <button onClick={() => setSelectedAppointment(null)} className="btn-export" style={{ width: '100%', marginTop: '24px', justifyContent: 'center' }}>Cerrar</button>
+          </div>
+        </div>
+      )}
 
       <style dangerouslySetInnerHTML={{ __html: `
         .global-apt-container { min-height: 100vh; background: #F1F5F9; padding: 40px 20px; display: flex; justify-content: center; }
@@ -218,6 +242,10 @@ const GlobalAppointments = () => {
         .btn-view:hover { background: #EEF2FF; color: #6366F1; }
 
         .loading-state, .empty-row { padding: 60px; text-align: center; color: #64748B; font-weight: 500; }
+        
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(0,0,0,0.5); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+        .modal-content { background: white; padding: 32px; border-radius: 20px; width: 100%; max-width: 450px; box-shadow: 0 20px 40px rgba(0,0,0,0.2); }
+        .modal-content h3 { margin: 0; color: #1E293B; font-size: 20px; border-bottom: 1px solid #E2E8F0; padding-bottom: 12px; }
       `}} />
     </div>
   );

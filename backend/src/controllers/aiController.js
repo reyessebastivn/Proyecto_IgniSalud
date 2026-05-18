@@ -131,7 +131,7 @@ exports.saveMedicalNote = asyncHandler(async (req, res) => {
 
   const record = await prisma.medicalRecord.upsert({
     where: { appointmentId },
-    update: { notes, doctorId: req.user.userId },
+    update: { notes },
     create: {
       appointmentId,
       patientId: appointment.patientId,
@@ -157,8 +157,7 @@ exports.getMedicalRecordByAppointment = asyncHandler(async (req, res) => {
   const record = await prisma.medicalRecord.findUnique({ where: { appointmentId } });
 
   if (!record) {
-    res.status(404);
-    throw new Error("Registro no encontrado.");
+    return res.status(404).json({ message: "Registro no encontrado." });
   }
 
   res.json(record);

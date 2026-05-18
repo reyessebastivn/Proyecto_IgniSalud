@@ -52,32 +52,36 @@ const Booking = () => {
   }, [selectedDoctor, date]);
 
   const handleBooking = async () => {
-    if (!selectedDoctor || !date || !selectedSlot) return;
+    if (!selectedDoctor) {
+      setError('Por favor, selecciona un especialista.');
+      return;
+    }
+    if (!date) {
+      setError('Por favor, elige el día de tu cita.');
+      return;
+    }
+    if (!selectedSlot) {
+      setError('Por favor, selecciona un horario disponible.');
+      return;
+    }
     
     setError('');
     try {
       const appointmentDate = `${date}T${selectedSlot}:00Z`;
+      
+      if (new Date(appointmentDate) < new Date()) {
+        setError('La fecha y hora de la cita debe ser en el futuro.');
+        return;
+      }
+
       await appointmentService.createAppointment(selectedDoctor, appointmentDate, reason);
       setSuccess(true);
-      setTimeout(() => navigate('/dashboard'), 2500);
     } catch (err) {
-      setError(err.message || 'Error al agendar la cita.');
+      setError(err.response?.data?.message || err.message || 'Error al agendar la cita.');
     }
   };
 
-  if (success) {
-    return (
-      <div className="booking-container">
-        <div className="booking-card animate-fade success-view">
-          <div className="success-icon">
-            <CheckCircle size={60} color="white" />
-          </div>
-          <h2>¡Cita Confirmada!</h2>
-          <p>Tu atención ha sido reservada con éxito. Revisa tu dashboard para ver los detalles.</p>
-        </div>
-      </div>
-    );
-  }
+  const selectedDoctorInfo = doctors.find(d => d.id === selectedDoctor);
 
   return (
     <div className="booking-container">
@@ -174,7 +178,34 @@ const Booking = () => {
         >
           {loadingSlots ? 'Cargando horas...' : 'Confirmar Reserva'}
         </button>
+
       </div>
+
+      {/* Modal Éxito */}
+      {success && (
+        <div className="modal-overlay" onClick={() => navigate('/dashboard')}>
+          <div className="modal-content animate-fade-down" onClick={e => e.stopPropagation()} style={{textAlign: 'center'}}>
+            <div style={{ display: 'flex', justifyContent: 'center', marginBottom: '16px' }}>
+              <CheckCircle size={48} color="#10B981" />
+            </div>
+            <h3 style={{fontSize: '22px', color: '#1E293B', marginBottom: '8px'}}>¡Cita Confirmada!</h3>
+            <p style={{color: '#64748B', marginBottom: '24px'}}>Tu cita fue agendada correctamente.</p>
+            
+            <div style={{ background: '#F8FAFC', padding: '16px', borderRadius: '12px', textAlign: 'left', marginBottom: '24px', border: '1px solid #E2E8F0', color: '#334155' }}>
+              <p style={{marginBottom: '8px'}}><strong>Médico:</strong> Dr. {selectedDoctorInfo?.firstName} {selectedDoctorInfo?.lastName}</p>
+              <p style={{marginBottom: '8px'}}><strong>Especialidad:</strong> {selectedDoctorInfo?.specialty || 'No especificada'}</p>
+              <p style={{marginBottom: '8px'}}><strong>Fecha:</strong> {new Date(`${date}T00:00:00`).toLocaleDateString('es-CL', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</p>
+              <p style={{marginBottom: '8px'}}><strong>Hora:</strong> {selectedSlot}</p>
+              <p style={{marginBottom: '0'}}><strong>Motivo:</strong> {reason.trim() || 'No especificado'}</p>
+            </div>
+
+            <div style={{display: 'flex', gap: '12px', justifyContent: 'center', flexDirection: 'column'}}>
+              <button className="btn-action" style={{background: 'var(--primary)', color: 'white', border: 'none', padding: '12px 24px', fontSize: '15px'}} onClick={() => navigate('/dashboard')}>Ver mis citas</button>
+              <button className="btn-action secondary" style={{padding: '12px 24px', fontSize: '15px'}} onClick={() => { setSuccess(false); setSelectedDoctor(''); setDate(''); setSelectedSlot(''); setReason(''); }}>Agendar otra cita</button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <style dangerouslySetInnerHTML={{ __html: `
         .booking-container { min-height: 100vh; background: #F8FAFC; display: flex; align-items: center; justify-content: center; padding: 24px; }
@@ -195,6 +226,14 @@ const Booking = () => {
         .error-msg { color: #EF4444; font-size: 14px; text-align: center; margin-bottom: 16px; }
         .spinner { animation: spin 1s linear infinite; }
         @keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+        .modal-overlay { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.4); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; z-index: 9999; }
+        .modal-content { background: white; padding: 32px; border-radius: 20px; width: min(90vw, 420px); max-width: 420px; margin: 0 auto; box-shadow: 0 20px 40px rgba(0,0,0,0.2); }
+        @keyframes animate-fade-down { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade-down { animation: animate-fade-down 0.3s ease forwards; }
+        .btn-action { font-weight: 600; border-radius: 8px; cursor: pointer; transition: 0.2s; }
+        .btn-action:hover { opacity: 0.9; transform: translateY(-1px); }
+        .btn-action.secondary { background: white; color: #475569; border: 1px solid #CBD5E1; }
+        .btn-action.secondary:hover { background: #F8FAFC; border-color: #94A3B8; }
       ` }} />
     </div>
   );

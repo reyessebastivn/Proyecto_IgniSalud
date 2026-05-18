@@ -14,4 +14,10 @@ router.get('/me', appointmentController.getMyAppointments);
 // Actualizar estado (Cancelación por paciente/doctor, o Completada por doctor)
 router.patch('/:id/status', appointmentController.updateStatus);
 
+// Ocultar una cita del historial (Solo pacientes)
+router.patch('/:id/hide', authorize('PATIENT'), appointmentController.hideAppointment);
+
+// Limpiar todas las citas canceladas del historial (Solo pacientes)
+router.post('/hide-cancelled', authorize('PATIENT'), appointmentController.hideAllCancelledAppointments);
+
 module.exports = router;

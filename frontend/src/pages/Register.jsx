@@ -3,6 +3,7 @@ import { useNavigate, Link } from 'react-router-dom';
 import Logo from '../components/Logo';
 import authService from '../services/authService';
 import { User, Lock, ArrowRight, AlertCircle, Mail, Phone, MapPin } from 'lucide-react';
+import { normalizeRut, formatRutVisually } from '../utils/rutUtils';
 
 const Register = () => {
   const [formData, setFormData] = useState({
@@ -31,11 +32,18 @@ const Register = () => {
       return;
     }
 
+    const strongPasswordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,20}$/;
+    if (!strongPasswordRegex.test(formData.password)) {
+      setError('La contraseña debe tener entre 8 y 20 caracteres, incluir mayúscula, minúscula, número y carácter especial.');
+      return;
+    }
+
     setLoading(true);
     
     try {
+      const normalizedRut = normalizeRut(formData.rut);
       await authService.register({
-        rut: formData.rut,
+        rut: normalizedRut,
         firstName: formData.firstName,
         lastName: formData.lastName,
         email: formData.email,
@@ -44,10 +52,10 @@ const Register = () => {
       });
 
       // Login automático
-      await authService.login(formData.rut, formData.password);
+      await authService.login(normalizedRut, formData.password);
       navigate('/dashboard');
     } catch (err) {
-      setError(err.message || 'Error al registrar cuenta');
+      setError(err.response?.data?.message || err.message || 'Error al registrar cuenta');
     } finally {
       setLoading(false);
     }
@@ -116,7 +124,7 @@ const Register = () => {
               type="text" 
               placeholder="RUT (ej: 12345678-9)" 
               value={formData.rut}
-              onChange={handleChange}
+              onChange={(e) => setFormData({ ...formData, rut: formatRutVisually(e.target.value) })}
               required
             />
           </div>

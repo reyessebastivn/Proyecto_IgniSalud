@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useLocation } from 'react-router-dom';
 import { Send, AlertTriangle, CheckCircle2, Loader2, ArrowLeft, Mic, Square } from 'lucide-react';
 import aiService from '../services/aiService';
 
@@ -12,6 +12,8 @@ const Triage = () => {
   const mediaRecorderRef = React.useRef(null);
   const chunksRef = React.useRef([]);
   const navigate = useNavigate();
+  const location = useLocation();
+  const { appointmentId } = location.state || {};
 
   const startRecording = async () => {
     try {
@@ -74,6 +76,14 @@ const Triage = () => {
     try {
       const data = await aiService.analyzeSymptoms(symptoms);
       setResult(data.analysis);
+      
+      if (appointmentId) {
+        try {
+          await aiService.linkTriageToAppointment(appointmentId, data.analysis.symptomsSummary, data.analysis.priority);
+        } catch (linkErr) {
+          console.warn('No se pudo asociar el triage a la cita:', linkErr);
+        }
+      }
     } catch (err) {
       setError(err.message || 'Error al procesar el análisis.');
     } finally {

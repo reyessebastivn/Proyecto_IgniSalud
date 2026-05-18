@@ -3,7 +3,8 @@ import { useNavigate, Link } from 'react-router-dom';
 import Logo from '../components/Logo';
 import { Mail, ArrowLeft, Send, CheckCircle } from 'lucide-react';
 import axios from 'axios';
-
+import api from '../services/api';
+import { normalizeRut, formatRutVisually } from '../utils/rutUtils';
 const ForgotPassword = () => {
   const [email, setEmail] = useState('');
   const [rut, setRut] = useState('');
@@ -19,7 +20,8 @@ const ForgotPassword = () => {
 
     try {
       // Llamada al backend para solicitar reseteo
-      await axios.post('http://localhost:4001/api/auth/forgot-password', { email, rut });
+      const normalizedRut = normalizeRut(rut);
+      await api.post('/auth/forgot-password', { email, rut: normalizedRut });
       setSuccess(true);
     } catch (err) {
       setError(err.response?.data?.message || 'No se pudo procesar la solicitud. Verifica tus datos.');
@@ -65,6 +67,9 @@ const ForgotPassword = () => {
         <div className="login-header">
           <h2>Recuperar Contraseña</h2>
           <p>Ingresa tu RUT y el correo asociado a tu cuenta para continuar.</p>
+          <div className="simulation-alert" style={{ background: '#FFFBEB', color: '#B45309', padding: '12px', borderRadius: '8px', fontSize: '14px', marginTop: '16px', border: '1px solid #FEF3C7' }}>
+            <strong>Entorno de Prueba:</strong> La recuperación es simulada. No se enviará un correo real. Próximamente se implementará el envío de token por email.
+          </div>
         </div>
 
         {error && <div className="error-alert">{error}</div>}
@@ -76,7 +81,7 @@ const ForgotPassword = () => {
               type="text" 
               placeholder="12345678-9" 
               value={rut}
-              onChange={(e) => setRut(e.target.value)}
+              onChange={(e) => setRut(formatRutVisually(e.target.value))}
               required
               style={{ paddingLeft: '60px' }}
             />

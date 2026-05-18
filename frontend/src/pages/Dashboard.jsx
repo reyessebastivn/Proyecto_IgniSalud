@@ -13,6 +13,14 @@ const Dashboard = () => {
   const [appointments, setAppointments] = useState([]);
   const [adminStats, setAdminStats] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [cancelModalOpen, setCancelModalOpen] = useState(false);
+  const [appointmentToCancel, setAppointmentToCancel] = useState(null);
+  
+  const [hideModalOpen, setHideModalOpen] = useState(false);
+  const [appointmentToHide, setAppointmentToHide] = useState(null);
+  const [hideAllModalOpen, setHideAllModalOpen] = useState(false);
+  
+  const [toastMessage, setToastMessage] = useState(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -38,6 +46,58 @@ const Dashboard = () => {
 
     fetchData();
   }, [navigate]);
+
+  const translateStatus = (status) => {
+    switch(status) {
+      case 'PENDING': return 'Pendiente';
+      case 'COMPLETED': return 'Completada';
+      case 'CANCELLED': return 'Cancelada';
+      default: return status;
+    }
+  };
+
+  const handleCancelAppointment = async () => {
+    if (!appointmentToCancel) return;
+    try {
+      await appointmentService.updateStatus(appointmentToCancel.id, 'CANCELLED');
+      setToastMessage({ type: 'success', text: 'Cita cancelada correctamente.' });
+      setAppointments(appointments.map(a => a.id === appointmentToCancel.id ? { ...a, status: 'CANCELLED' } : a));
+    } catch (err) {
+      setToastMessage({ type: 'error', text: 'No se pudo cancelar la cita. Intenta nuevamente.' });
+    } finally {
+      setCancelModalOpen(false);
+      setAppointmentToCancel(null);
+      setTimeout(() => setToastMessage(null), 3000);
+    }
+  };
+
+  const handleHideAppointment = async () => {
+    if (!appointmentToHide) return;
+    try {
+      await appointmentService.hideAppointment(appointmentToHide.id);
+      setToastMessage({ type: 'success', text: 'Cita quitada del historial.' });
+      setAppointments(appointments.filter(a => a.id !== appointmentToHide.id));
+    } catch (err) {
+      setToastMessage({ type: 'error', text: 'No se pudo quitar la cita del historial.' });
+    } finally {
+      setHideModalOpen(false);
+      setAppointmentToHide(null);
+      setTimeout(() => setToastMessage(null), 3000);
+    }
+  };
+
+  const handleHideAllCancelled = async () => {
+    try {
+      await appointmentService.hideAllCancelled();
+      setToastMessage({ type: 'success', text: 'Citas canceladas quitadas del historial.' });
+      setAppointments(appointments.filter(a => a.status !== 'CANCELLED'));
+    } catch (err) {
+      setToastMessage({ type: 'error', text: 'No se pudieron quitar las citas.' });
+    } finally {
+      setHideAllModalOpen(false);
+      setTimeout(() => setToastMessage(null), 3000);
+    }
+  };
 
   if (loading) return <div className="flex-center" style={{height: '100vh'}}>Cargando...</div>;
 
@@ -124,7 +184,14 @@ const Dashboard = () => {
             <div className="agenda-section animate-fade">
               <div className="section-header">
                 <h2>{user?.role === 'PATIENT' ? 'Mis Próximas Citas' : 'Agenda del Día'}</h2>
-                <span className="badge">{appointments.length} Citas</span>
+                <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+                  {user?.role === 'PATIENT' && appointments.some(a => a.status === 'CANCELLED') && (
+                    <button className="btn-action secondary" onClick={() => setHideAllModalOpen(true)}>
+                      Limpiar citas canceladas
+                    </button>
+                  )}
+                  <span className="badge">{appointments.length} Citas</span>
+                </div>
               </div>
 
               <div className="agenda-table-container">
@@ -148,12 +215,28 @@ const Dashboard = () => {
                             ? `Dr. ${apt.doctor?.firstName} ${apt.doctor?.lastName}`
                             : `${apt.patient?.firstName} ${apt.patient?.lastName}`}
                         </td>
-                        <td><span className={`status-pill ${apt.status.toLowerCase()}`}>{apt.status}</span></td>
+                        <td><span className={`status-pill ${apt.status.toLowerCase()}`}>{translateStatus(apt.status)}</span></td>
                         <td>
                           {user?.role === 'PATIENT' ? (
-                            <button className="btn-action secondary" onClick={() => navigate('/triage', { state: { appointmentId: apt.id } })}>Evaluación</button>
+                            <>
+                              {apt.status === 'PENDING' && (
+                                <div style={{display: 'flex', gap: '8px'}}>
+                                  <button className="btn-action secondary" onClick={() => navigate('/triage', { state: { appointmentId: apt.id } })}>Evaluación</button>
+                                  <button className="btn-action" style={{ background: '#FEE2E2', color: '#991B1B', border: '1px solid #FCA5A5' }} onClick={() => { setAppointmentToCancel(apt); setCancelModalOpen(true); }}>Cancelar cita</button>
+                                </div>
+                              )}
+                              {(apt.status === 'CANCELLED' || apt.status === 'COMPLETED') && (
+                                <button className="btn-action secondary" onClick={() => { setAppointmentToHide(apt); setHideModalOpen(true); }}>
+                                  Quitar del historial
+                                </button>
+                              )}
+                            </>
                           ) : (
-                            <button className="btn-action" onClick={() => navigate('/doctor-console', { state: { appointmentId: apt.id, patient: apt.patient } })}>Atender</button>
+                            <>
+                              {apt.status === 'PENDING' && (
+                                <button className="btn-action" onClick={() => navigate('/doctor-console', { state: { appointmentId: apt.id, patient: apt.patient } })}>Atender</button>
+                              )}
+                            </>
                           )}
                         </td>
                       </tr>
@@ -165,6 +248,65 @@ const Dashboard = () => {
           )}
         </section>
       </main>
+
+      {/* Modal Confirmación Cancelar */}
+      {cancelModalOpen && (
+        <div className="modal-overlay" onClick={() => setCancelModalOpen(false)}>
+          <div className="modal-content animate-fade-down" onClick={e => e.stopPropagation()}>
+            <h3 style={{fontSize: '20px', color: '#1E293B', marginBottom: '8px'}}>¿Cancelar cita?</h3>
+            <p style={{color: '#64748B', marginBottom: '24px', lineHeight: '1.5'}}>¿Estás seguro de que quieres cancelar esta cita? Esta acción no se puede deshacer y el horario quedará disponible para otros pacientes.</p>
+            <div style={{display: 'flex', gap: '12px', justifyContent: 'flex-end'}}>
+              <button className="btn-action secondary" style={{padding: '10px 20px', fontSize: '15px'}} onClick={() => setCancelModalOpen(false)}>No, volver</button>
+              <button className="btn-action" style={{background: '#EF4444', color: 'white', border: 'none', padding: '10px 20px', fontSize: '15px'}} onClick={handleCancelAppointment}>Sí, cancelar</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Ocultar Una Cita */}
+      {hideModalOpen && (
+        <div className="modal-overlay" onClick={() => setHideModalOpen(false)}>
+          <div className="modal-content animate-fade-down" onClick={e => e.stopPropagation()}>
+            <h3 style={{fontSize: '20px', color: '#1E293B', marginBottom: '8px'}}>Quitar cita del historial</h3>
+            <p style={{color: '#64748B', marginBottom: '24px', lineHeight: '1.5'}}>Esta cita dejará de mostrarse en tu historial.</p>
+            <div style={{display: 'flex', gap: '12px', justifyContent: 'flex-end'}}>
+              <button className="btn-action secondary" style={{padding: '10px 20px', fontSize: '15px'}} onClick={() => setHideModalOpen(false)}>Volver</button>
+              <button className="btn-action" style={{background: '#3B82F6', color: 'white', border: 'none', padding: '10px 20px', fontSize: '15px'}} onClick={handleHideAppointment}>Quitar</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Ocultar Todas las Canceladas */}
+      {hideAllModalOpen && (
+        <div className="modal-overlay" onClick={() => setHideAllModalOpen(false)}>
+          <div className="modal-content animate-fade-down" onClick={e => e.stopPropagation()}>
+            <h3 style={{fontSize: '20px', color: '#1E293B', marginBottom: '8px'}}>Limpiar citas canceladas</h3>
+            <p style={{color: '#64748B', marginBottom: '24px', lineHeight: '1.5'}}>Las citas canceladas dejarán de mostrarse en tu historial.</p>
+            <div style={{display: 'flex', gap: '12px', justifyContent: 'flex-end'}}>
+              <button className="btn-action secondary" style={{padding: '10px 20px', fontSize: '15px'}} onClick={() => setHideAllModalOpen(false)}>Volver</button>
+              <button className="btn-action" style={{background: '#3B82F6', color: 'white', border: 'none', padding: '10px 20px', fontSize: '15px'}} onClick={handleHideAllCancelled}>Limpiar</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Toast Notification */}
+      {toastMessage && (
+        <div className={`toast-notification ${toastMessage.type} animate-fade-up`}>
+          {toastMessage.text}
+        </div>
+      )}
+
+      <style dangerouslySetInnerHTML={{ __html: `
+        .modal-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(15, 23, 42, 0.4); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; z-index: 1000; }
+        .modal-content { background: white; padding: 32px; border-radius: 20px; width: 100%; max-width: 400px; box-shadow: 0 20px 40px rgba(0,0,0,0.2); }
+        .toast-notification { position: fixed; bottom: 24px; right: 24px; padding: 16px 24px; border-radius: 12px; font-weight: 600; color: white; z-index: 1000; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        .toast-notification.success { background: #10B981; }
+        .toast-notification.error { background: #EF4444; }
+        @keyframes animate-fade-up { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade-up { animation: animate-fade-up 0.3s ease forwards; }
+      `}} />
     </div>
   );
 };

@@ -3,6 +3,7 @@ import { useNavigate, Link, useLocation } from 'react-router-dom';
 import Logo from '../components/Logo';
 import authService from '../services/authService';
 import { User, Lock, ArrowRight, AlertCircle, ShieldAlert } from 'lucide-react';
+import { normalizeRut, formatRutVisually } from '../utils/rutUtils';
 
 const Login = () => {
   const [rut, setRut] = useState('');
@@ -21,11 +22,12 @@ const Login = () => {
     setLoading(true);
     
     try {
-      await authService.login(rut, password);
+      const normalizedRut = normalizeRut(rut);
+      await authService.login(normalizedRut, password);
       navigate('/dashboard');
     } catch (err) {
       if (err.response && err.response.status === 401) {
-        setError('RUT o contraseña incorrectos. Por favor, inténtalo de nuevo.');
+        setError('Error de autenticación. Credenciales inválidas. Por favor, revisa tus datos e inténtalo nuevamente.');
       } else {
         setError(err.message || 'Error al iniciar sesión');
       }
@@ -90,7 +92,7 @@ const Login = () => {
               type="text" 
               placeholder="RUT (ej: 12345678-9)" 
               value={rut}
-              onChange={(e) => setRut(e.target.value)}
+              onChange={(e) => setRut(formatRutVisually(e.target.value))}
               required
             />
           </div>

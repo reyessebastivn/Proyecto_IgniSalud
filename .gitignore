@@ -49,3 +49,6 @@ Thumbs.db
 .stylelintcache
 .prettiercache
 backend/uploads/
+
+# Cache de Vite
+frontend/.vite/.vite/

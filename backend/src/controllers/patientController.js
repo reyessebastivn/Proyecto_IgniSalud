@@ -21,7 +21,7 @@ exports.getProfile = asyncHandler(async (req, res) => {
  * Actualizar el perfil del paciente logueado (RF03, RF05)
  */
 exports.updateProfile = asyncHandler(async (req, res) => {
-  const { firstName, lastName, address, age, allergies, email, phone } = req.body;
+  const { firstName, lastName, address, birthDate, age, allergies, email, phone } = req.body;
 
   const updatedProfile = await prisma.patientProfile.update({
     where: { userId: req.user.userId },
@@ -29,6 +29,7 @@ exports.updateProfile = asyncHandler(async (req, res) => {
       firstName,
       lastName,
       address,
+      birthDate: birthDate ? new Date(birthDate) : undefined,
       age: age ? parseInt(age) : undefined,
       allergies,
       email,

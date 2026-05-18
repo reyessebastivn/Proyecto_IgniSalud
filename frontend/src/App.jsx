@@ -16,10 +16,17 @@ import ResetPassword from './pages/ResetPassword'
 import GlobalAppointments from './pages/GlobalAppointments'
 import SystemSettings from './pages/SystemSettings'
 
-// Componente para proteger rutas privadas
 const PrivateRoute = ({ children }) => {
   const isAuthenticated = !!authService.getToken();
   return isAuthenticated ? children : <Navigate to="/login" />;
+};
+
+// Componente para proteger rutas privadas por rol
+const RoleRoute = ({ children, allowedRoles }) => {
+  const user = authService.getCurrentUser();
+  if (!user) return <Navigate to="/login" />;
+  if (!allowedRoles.includes(user.role)) return <Navigate to="/dashboard" />;
+  return children;
 };
 
 // Componente para evitar entrar al login si ya estás autenticado
@@ -88,10 +95,10 @@ function App() {
         <Route path="/doctor-console" element={<PrivateRoute><DoctorConsole /></PrivateRoute>} />
         <Route path="/booking" element={<PrivateRoute><Booking /></PrivateRoute>} />
         <Route path="/history" element={<PrivateRoute><MedicalHistory /></PrivateRoute>} />
-        <Route path="/users" element={<PrivateRoute><UserManagement /></PrivateRoute>} />
+        <Route path="/users" element={<RoleRoute allowedRoles={['ADMIN']}><UserManagement /></RoleRoute>} />
         <Route path="/profile" element={<PrivateRoute><Profile /></PrivateRoute>} />
-        <Route path="/admin/appointments" element={<PrivateRoute><GlobalAppointments /></PrivateRoute>} />
-        <Route path="/settings" element={<PrivateRoute><SystemSettings /></PrivateRoute>} />
+        <Route path="/admin/appointments" element={<RoleRoute allowedRoles={['ADMIN']}><GlobalAppointments /></RoleRoute>} />
+        <Route path="/settings" element={<RoleRoute allowedRoles={['ADMIN']}><SystemSettings /></RoleRoute>} />
 
         {/* Redirección por defecto */}
         <Route path="/" element={

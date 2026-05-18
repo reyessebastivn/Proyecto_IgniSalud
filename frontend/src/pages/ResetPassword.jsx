@@ -3,7 +3,8 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import Logo from '../components/Logo';
 import { Lock, CheckCircle, AlertCircle } from 'lucide-react';
 import axios from 'axios';
-
+import api from '../services/api';
+import { normalizeRut } from '../utils/rutUtils';
 const ResetPassword = () => {
   const [newPassword, setNewPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -28,8 +29,9 @@ const ResetPassword = () => {
     setError('');
 
     try {
-      await axios.post('http://localhost:4001/api/auth/reset-password', { 
-        rut, 
+      const normalizedRut = normalizeRut(rut);
+      await api.post('/auth/reset-password', { 
+        rut: normalizedRut, 
         newPassword 
       });
       setSuccess(true);
@@ -79,6 +81,9 @@ const ResetPassword = () => {
         <div className="login-header">
           <h2>Nueva Contraseña</h2>
           <p>Estás restableciendo la contraseña para el RUT: <strong>{rut}</strong></p>
+          <div style={{ background: '#FFFBEB', color: '#B45309', padding: '12px', borderRadius: '8px', fontSize: '14px', marginTop: '16px', border: '1px solid #FEF3C7' }}>
+            <strong>Entorno de Prueba:</strong> Cambio simulado directo. Próximamente requerirá validación de token.
+          </div>
         </div>
 
         {error && <div className="error-alert-reset">{error}</div>}

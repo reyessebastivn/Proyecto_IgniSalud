@@ -17,7 +17,7 @@ const Sidebar = ({ user, activePath }) => {
     PATIENT: [
       { icon: <LayoutDashboard size={20} />, label: 'Resumen', path: '/dashboard' },
       { icon: <ClipboardList size={20} />, label: 'Evaluación de Síntomas', path: '/triage' },
-      { icon: <Calendar size={20} />, label: 'Mis Citas' },
+      { icon: <Calendar size={20} />, label: 'Mis Citas', path: '/dashboard' },
       { icon: <FileText size={20} />, label: 'Historia Clínica', path: '/history' },
       { 
         icon: <Settings size={20} />, 
@@ -32,14 +32,14 @@ const Sidebar = ({ user, activePath }) => {
     DOCTOR: [
       { icon: <LayoutDashboard size={20} />, label: 'Resumen', path: '/dashboard' },
       { icon: <Mic size={20} />, label: 'Notas Médicas', path: '/doctor-console' },
-      { icon: <Calendar size={20} />, label: 'Mi Agenda' },
+      { icon: <Calendar size={20} />, label: 'Mi Agenda', path: '/dashboard' },
       { icon: <FileText size={20} />, label: 'Historial Pacientes', path: '/history' },
       { 
         icon: <Settings size={20} />, 
         label: 'Configuración',
         subItems: [
           { label: 'Mi Perfil', path: '/profile' },
-          { label: 'Seguridad', path: '/security' }
+          { label: 'Seguridad', path: '/profile#security' }
         ]
       },
     ],

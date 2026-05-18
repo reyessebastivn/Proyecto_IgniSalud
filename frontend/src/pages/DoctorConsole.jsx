@@ -13,6 +13,7 @@ const DoctorConsole = () => {
   const [loading, setLoading] = useState(false);
   const [noteText, setNoteText] = useState('');
   const [error, setError] = useState('');
+  const [toastMessage, setToastMessage] = useState(null);
   const [triageData, setTriageData] = useState(null);
   
   const mediaRecorderRef = useRef(null);
@@ -75,14 +76,22 @@ const DoctorConsole = () => {
   };
 
   const handleSave = async () => {
-    if (!appointmentId || !noteText.trim()) return;
+    if (!appointmentId) return;
+    
+    if (!noteText.trim()) {
+      setToastMessage({ type: 'error', text: 'Ingresa un diagnóstico o indicación antes de guardar.' });
+      setTimeout(() => setToastMessage(null), 3000);
+      return;
+    }
+
     setLoading(true);
     try {
       await aiService.saveMedicalNote(appointmentId, noteText);
-      alert('Atención guardada exitosamente.');
-      navigate('/dashboard');
+      setToastMessage({ type: 'success', text: 'Diagnóstico enviado correctamente.' });
+      setTimeout(() => navigate('/dashboard'), 2000);
     } catch (err) {
-      setError('Error al guardar la nota médica.');
+      setToastMessage({ type: 'error', text: err.response?.data?.message || 'No se pudo guardar el diagnóstico. Intenta nuevamente.' });
+      setTimeout(() => setToastMessage(null), 3000);
     } finally {
       setLoading(false);
     }
@@ -152,6 +161,21 @@ const DoctorConsole = () => {
           </div>
         </section>
       </main>
+
+      {/* Toast Notification */}
+      {toastMessage && (
+        <div className={`toast-notification ${toastMessage.type} animate-fade-up`}>
+          {toastMessage.text}
+        </div>
+      )}
+
+      <style dangerouslySetInnerHTML={{ __html: `
+        .toast-notification { position: fixed; bottom: 24px; right: 24px; padding: 16px 24px; border-radius: 12px; font-weight: 600; color: white; z-index: 1000; box-shadow: 0 10px 25px rgba(0,0,0,0.1); }
+        .toast-notification.success { background: #10B981; }
+        .toast-notification.error { background: #EF4444; }
+        @keyframes animate-fade-up { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        .animate-fade-up { animation: animate-fade-up 0.3s ease forwards; }
+      `}} />
     </div>
   );
 };

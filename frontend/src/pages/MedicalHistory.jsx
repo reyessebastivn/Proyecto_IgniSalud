@@ -46,7 +46,9 @@ const MedicalHistory = () => {
                     <h1>
                         {currentUser?.role === 'DOCTOR' && patientName 
                             ? `Historial Médico: ${patientName}` 
-                            : 'Mi Historial Médico'}
+                            : currentUser?.role === 'DOCTOR'
+                                ? 'Pacientes Atendidos'
+                                : 'Mi Historial Médico'}
                     </h1>
                     <p>Consulta el registro de tus atenciones pasadas y diagnósticos.</p>
                 </header>
@@ -62,7 +64,7 @@ const MedicalHistory = () => {
                     <div className="empty-history">
                         <Clipboard size={48} />
                         <h3>No hay registros aún</h3>
-                        <p>Las atenciones completadas aparecerán aquí.</p>
+                        <p>{currentUser?.role === 'DOCTOR' ? 'Aún no tienes pacientes atendidos.' : 'Las atenciones completadas aparecerán aquí.'}</p>
                     </div>
                 ) : (
                     <div className="history-list">
@@ -84,7 +86,12 @@ const MedicalHistory = () => {
                                     <div className="doc-info-row">
                                         <div className="doc-info">
                                             <User size={18} />
-                                            <span>Atendido por: Dr. {record.doctor?.firstName} {record.doctor?.lastName}</span>
+                                            <span>
+                                                {currentUser?.role === 'DOCTOR' && !patientId
+                                                    ? `Paciente: ${record.patient?.firstName} ${record.patient?.lastName}`
+                                                    : `Atendido por: Dr. ${record.doctor?.firstName} ${record.doctor?.lastName}`
+                                                }
+                                            </span>
                                         </div>
                                         
                                         {currentUser?.role === 'DOCTOR' && record.patient && (

@@ -2,19 +2,27 @@ const bcrypt = require('bcrypt');
 const jwt = require('jsonwebtoken');
 const prisma = require('../config/prisma');
 const asyncHandler = require('../middleware/asyncHandler');
+const { normalizeRut, getRutVariants } = require('../utils/rutUtils');
 
 /**
  * Registro de Usuario (RF01)
  * Limpieza: Se usa asyncHandler para manejar errores automáticamente.
  */
 exports.register = asyncHandler(async (req, res) => {
-  const { rut, password, role, firstName, lastName, email, phone } = req.body;
+  let { rut, password, role, firstName, lastName, email, phone, birthDate, allergies } = req.body;
+  rut = normalizeRut(rut);
 
   // 1. Validar si el usuario ya existe
-  const existingUser = await prisma.user.findUnique({ where: { rut } });
+  const existingUser = await prisma.user.findFirst({ where: { rut: { in: getRutVariants(rut) } } });
   if (existingUser) {
     res.status(400);
     throw new Error('El usuario con ese RUT ya está registrado.');
+  }
+
+  const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,20}$/;
+  if (!passwordRegex.test(password)) {
+    res.status(400);
+    throw new Error('La contraseña debe tener entre 8 y 20 caracteres, incluir mayúscula, minúscula, número y carácter especial.');
   }
 
   // 2. Encriptar contraseña
@@ -29,7 +37,14 @@ exports.register = asyncHandler(async (req, res) => {
       password: hashedPassword,
       role: userRole,
       patientProfile: userRole === 'PATIENT' ? {
-        create: { firstName, lastName, email, phone }
+        create: { 
+          firstName, 
+          lastName, 
+          email, 
+          phone,
+          birthDate: birthDate ? new Date(birthDate) : undefined,
+          allergies
+        }
       } : undefined,
       doctorProfile: userRole === 'DOCTOR' ? {
         create: { firstName, lastName, email, phone }
@@ -51,14 +66,14 @@ exports.login = asyncHandler(async (req, res) => {
   const { rut, password } = req.body;
 
   // 1. Buscar usuario
-  const user = await prisma.user.findUnique({ 
-    where: { rut },
+  const user = await prisma.user.findFirst({ 
+    where: { rut: { in: getRutVariants(rut) } },
     include: { patientProfile: true, doctorProfile: true }
   });
 
   if (!user || !(await bcrypt.compare(password, user.password))) {
     res.status(401);
-    throw new Error('Credenciales inválidas.');
+    throw new Error('Error de autenticación. Credenciales inválidas.');
   }
 
   // 2. Generar Token JWT (30m de duración)
@@ -94,6 +109,12 @@ exports.changePassword = asyncHandler(async (req, res) => {
     throw new Error('La contraseña actual es incorrecta.');
   }
 
+  const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,20}$/;
+  if (!passwordRegex.test(newPassword)) {
+    res.status(400);
+    throw new Error('La contraseña debe tener entre 8 y 20 caracteres, incluir mayúscula, minúscula, número y carácter especial.');
+  }
+
   const hashedPassword = await bcrypt.hash(newPassword, 10);
 
   await prisma.user.update({
@@ -110,8 +131,8 @@ exports.changePassword = asyncHandler(async (req, res) => {
 exports.forgotPassword = asyncHandler(async (req, res) => {
   const { rut, email } = req.body;
   
-  const user = await prisma.user.findUnique({
-    where: { rut },
+  const user = await prisma.user.findFirst({
+    where: { rut: { in: getRutVariants(rut) } },
     include: { patientProfile: true, doctorProfile: true }
   });
 
@@ -131,16 +152,22 @@ exports.forgotPassword = asyncHandler(async (req, res) => {
 exports.resetPassword = asyncHandler(async (req, res) => {
   const { rut, newPassword } = req.body;
 
-  const user = await prisma.user.findUnique({ where: { rut } });
+  const user = await prisma.user.findFirst({ where: { rut: { in: getRutVariants(rut) } } });
   if (!user) {
     res.status(404);
     throw new Error("Usuario no encontrado.");
   }
 
+  const passwordRegex = /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).{8,20}$/;
+  if (!passwordRegex.test(newPassword)) {
+    res.status(400);
+    throw new Error('La contraseña debe tener entre 8 y 20 caracteres, incluir mayúscula, minúscula, número y carácter especial.');
+  }
+
   const hashedPassword = await bcrypt.hash(newPassword, 10);
 
   await prisma.user.update({
-    where: { rut },
+    where: { id: user.id },
     data: { password: hashedPassword }
   });
 

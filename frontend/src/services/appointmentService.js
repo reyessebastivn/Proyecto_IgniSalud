@@ -28,6 +28,24 @@ const appointmentService = {
     }
   },
 
+  hideAppointment: async (appointmentId) => {
+    try {
+      const response = await api.patch(`/appointments/${appointmentId}/hide`);
+      return response.data;
+    } catch (error) {
+      throw error;
+    }
+  },
+
+  hideAllCancelled: async () => {
+    try {
+      const response = await api.post(`/appointments/hide-cancelled`);
+      return response.data;
+    } catch (error) {
+      throw error;
+    }
+  },
+
   getAvailableSlots: async (doctorId, date) => {
     try {
       const response = await api.get(`/doctors/${doctorId}/slots`, { 
